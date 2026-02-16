@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Swipe News</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Work+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <style>
+    :root {
+      --bg-primary: #0a0a0a;
+      --bg-secondary: #1a1a1a;
+      --text-primary: #ffffff;
+      --text-secondary: #a0a0a0;
+      --accent: #ff4757;
+      --accent-light: #ff6b7a;
+      --border: #2a2a2a;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Work Sans', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      overflow: hidden;
+      position: fixed;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-y;
+    }
+
+    #root {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .app-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Header */
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(10, 10, 10, 0.95);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: env(safe-area-inset-top) 0 0 0;
+    }
+
+    .header-content {
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-family: 'Libre Baskerville', serif;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--accent);
+    }
+
+    .filter-btn {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-btn:active {
+      transform: scale(0.95);
+      background: var(--border);
+    }
+
+    /* Filter Modal */
+    .filter-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(10px);
+      z-index: 200;
+      display: flex;
+      align-items: flex-end;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .filter-modal.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .filter-content {
+      background: var(--bg-secondary);
+      border-radius: 24px 24px 0 0;
+      width: 100%;
+      max-height: 70vh;
+      overflow-y: auto;
+      padding: 24px 20px 40px;
+      transform: translateY(100%);
+      transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .filter-modal.active .filter-content {
+      transform: translateY(0);
+    }
+
+    .filter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .filter-title {
+      font-family: 'Libre Baskerville', serif;
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 28px;
+      cursor: pointer;
+      padding: 0;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .category-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .category-btn {
+      background: var(--bg-primary);
+      border: 2px solid var(--border);
+      color: var(--text-secondary);
+      padding: 16px;
+      border-radius: 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-align: center;
+    }
+
+    .category-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    .category-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* News Cards */
+    .cards-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      margin-top: calc(60px + env(safe-area-inset-top));
+    }
+
+    .news-card {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--bg-secondary);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+      will-change: transform;
+    }
+
+    .news-card.swiping {
+      transition: none;
+    }
+
+    .media-container {
+      position: relative;
+      width: 100%;
+      height: 50%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    .news-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .news-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .category-badge {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      background: var(--accent);
+      color: white;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      z-index: 2;
+    }
+
+    .content-container {
+      flex: 1;
+      padding: 32px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .news-headline {
+      font-family: 'Libre Baskerville', serif;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-bottom: 20px;
+      color: var(--text-primary);
+    }
+
+    .news-summary {
+      font-size: 17px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+      font-weight: 300;
+    }
+
+    .news-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: auto;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .news-source {
+      font-size: 14px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .news-time {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* Swipe Indicator */
+    .swipe-indicator {
+      position: fixed;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      opacity: 0.6;
+      animation: bounce 2s infinite;
+      pointer-events: none;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateX(-50%) translateY(0); }
+      50% { transform: translateX(-50%) translateY(-10px); }
+    }
+
+    .arrow {
+      width: 40px;
+      height: 40px;
+      border-left: 3px solid var(--accent);
+      border-bottom: 3px solid var(--accent);
+      transform: rotate(-45deg);
+    }
+
+    /* Loading */
+    .loading {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100%;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      color: var(--text-secondary);
+      font-size: 16px;
+    }
+
+    /* Word count indicator */
+    .word-count {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(255, 71, 87, 0.1);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // Mock news data generator
+    const generateMockNews = (category) => {
+      const categories = {
+        'Top Stories': [
+          { headline: 'Major Breakthrough in Renewable Energy Storage', summary: 'Scientists develop revolutionary battery technology that could store solar energy for months, promising to transform the renewable energy landscape and accelerate the transition away from fossil fuels globally.', source: 'Science Daily', image: 'https://images.unsplash.com/photo-1509391366360-2e959784a276?w=800' },
+          { headline: 'Global Climate Summit Reaches Historic Agreement', summary: 'World leaders commit to ambitious carbon reduction targets, setting 2040 as the deadline for net-zero emissions. The agreement includes unprecedented funding for developing nations to transition to clean energy.', source: 'World News', image: 'https://images.unsplash.com/photo-1611273426858-450d8e3c9fce?w=800' },
+          { headline: 'Artificial Intelligence Assists in Cancer Detection', summary: 'New AI system demonstrates 95% accuracy in early cancer detection, potentially saving millions of lives through earlier intervention and treatment. Clinical trials show promising results across multiple cancer types.', source: 'Medical Journal', image: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800' },
+        ],
+        'Tech News': [
+          { headline: 'Quantum Computer Achieves Major Milestone', summary: 'Tech giant unveils 1000-qubit quantum processor, marking a significant leap in computational power. The breakthrough could revolutionize drug discovery, cryptography, and complex problem-solving within the next decade.', source: 'Tech Review', image: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800' },
+          { headline: 'Revolutionary Brain-Computer Interface Approved', summary: 'FDA approves first consumer brain-computer interface for people with paralysis, enabling control of devices through thought alone. Early users report life-changing improvements in independence and quality of life.', source: 'Tech Today', image: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800' },
+          { headline: 'Smartphone Battery Life Triples with New Tech', summary: 'Revolutionary graphene-based battery technology promises three-day battery life for smartphones while maintaining the same size. Mass production begins next quarter with major manufacturers already signing deals.', source: 'Mobile Tech', image: 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800' },
+        ],
+        'Finance': [
+          { headline: 'Markets Rally on Strong Economic Data', summary: 'Stock markets surge to record highs as unemployment falls to lowest level in decades. Consumer confidence soars while inflation shows signs of cooling, creating optimistic outlook for sustained economic growth.', source: 'Financial Times', image: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800' },
+          { headline: 'Central Bank Announces Interest Rate Decision', summary: 'Federal Reserve holds rates steady citing balanced economic indicators. The decision reflects confidence in current trajectory while maintaining flexibility to respond to future developments in inflation and employment.', source: 'Bloomberg', image: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=800' },
+          { headline: 'Cryptocurrency Regulation Framework Unveiled', summary: 'Government introduces comprehensive crypto regulation balancing innovation with consumer protection. Industry leaders cautiously optimistic as framework provides clarity while maintaining space for technological advancement and market growth.', source: 'Crypto News', image: 'https://images.unsplash.com/photo-1621761191319-c6fb62004040?w=800' },
+        ],
+        'Local News': [
+          { headline: 'New Transit System Transforms City Commute', summary: 'Expanded metro network cuts average commute times by forty percent, with ridership exceeding projections. Citizens praise improved connectivity while businesses near new stations report significant increases in foot traffic.', source: 'City Tribune', image: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=800' },
+          { headline: 'Community Garden Initiative Blooms Citywide', summary: 'Urban agriculture program transforms vacant lots into productive gardens, providing fresh produce to neighborhoods. Program creates jobs while teaching sustainable farming practices and strengthening community bonds through shared spaces.', source: 'Local Post', image: 'https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=800' },
+          { headline: 'Historic Downtown Renovation Completed', summary: 'Restoration project breathes new life into century-old buildings while preserving architectural heritage. Mixed-use development brings housing, retail, and cultural spaces, revitalizing the city center and attracting new businesses and residents.', source: 'City News', image: 'https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=800' },
+        ],
+        'Sports': [
+          { headline: 'Underdog Team Claims Championship Victory', summary: 'Against all odds, eighth-seeded team defeats defending champions in thrilling overtime finale. Cinderella story captivates fans worldwide as players celebrate historic achievement and prove that determination can overcome any obstacle.', source: 'Sports Network', image: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=800' },
+          { headline: 'Olympic Athlete Breaks Long-Standing Record', summary: 'Track star shatters thirty-year-old world record in stunning performance. The achievement caps years of dedication and marks a new era in the sport as next generation of athletes pushes boundaries.', source: 'Athletics Today', image: 'https://images.unsplash.com/photo-1513593771513-7b58b6c4af38?w=800' },
+          { headline: 'Soccer Legend Announces Retirement', summary: 'Iconic player ends illustrious career spanning two decades, leaving behind countless records and unforgettable moments. Tributes pour in from fans and fellow athletes worldwide celebrating an extraordinary legacy.', source: 'Football Weekly', image: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=800' },
+        ],
+        'Global News': [
+          { headline: 'Peace Agreement Ends Decade-Long Conflict', summary: 'Historic treaty signed bringing hope to war-torn region after years of negotiations. International community pledges reconstruction support as displaced families prepare to return home to begin rebuilding their lives.', source: 'World Report', image: 'https://images.unsplash.com/photo-1569098644584-210bcd375b59?w=800' },
+          { headline: 'International Space Station Expansion Announced', summary: 'Multiple nations commit to ambitious ISS upgrade including new research modules and habitat sections. Expansion enables larger crew and enhanced experiments, advancing humanity\'s presence in space for next generation.', source: 'Space News', image: 'https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=800' },
+          { headline: 'Global Education Initiative Reaches Milestone', summary: 'UNESCO program brings quality education to ten million children in underserved regions. Digital learning platforms and local teacher training transform educational access while preserving cultural identity and empowering communities worldwide.', source: 'UN News', image: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800' },
+        ],
+      };
+
+      const allNews = category === 'All' 
+        ? Object.values(categories).flat()
+        : categories[category] || categories['Top Stories'];
+
+      return allNews.map((news, index) => ({
+        id: `${category}-${index}`,
+        category: category === 'All' ? 'Mixed' : category,
+        ...news,
+        time: `${Math.floor(Math.random() * 5) + 1}h ago`,
+      }));
+    };
+
+    const NewsCard = ({ news, style, onTouchStart, onTouchMove, onTouchEnd }) => {
+      const wordCount = news.summary.split(' ').length;
+
+      return (
+        <div 
+          className="news-card"
+          style={style}
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+        >
+          <div className="media-container">
+            <img src={news.image} alt={news.headline} className="news-image" />
+            <div className="category-badge">{news.category}</div>
+          </div>
+          <div className="content-container">
+            <h2 className="news-headline">{news.headline}</h2>
+            <p className="news-summary">{news.summary}</p>
+            <div className="news-meta">
+              <span className="news-source">{news.source}</span>
+              <span className="news-time">{news.time}</span>
+            </div>
+            <div className="word-count">{wordCount} words</div>
+          </div>
+        </div>
+      );
+    };
+
+    const App = () => {
+      const [category, setCategory] = useState('Top Stories');
+      const [news, setNews] = useState([]);
+      const [currentIndex, setCurrentIndex] = useState(0);
+      const [showFilter, setShowFilter] = useState(false);
+      const [loading, setLoading] = useState(true);
+      const [touchStart, setTouchStart] = useState(0);
+      const [touchCurrent, setTouchCurrent] = useState(0);
+      const [isSwiping, setIsSwiping] = useState(false);
+
+      const categories = ['Top Stories', 'Tech News', 'Finance', 'Local News', 'Sports', 'Global News'];
+
+      useEffect(() => {
+        setLoading(true);
+        setTimeout(() => {
+          const newsData = generateMockNews(category);
+          setNews(newsData);
+          setCurrentIndex(0);
+          setLoading(false);
+        }, 500);
+      }, [category]);
+
+      const handleTouchStart = (e) => {
+        setTouchStart(e.touches[0].clientY);
+        setIsSwiping(true);
+      };
+
+      const handleTouchMove = (e) => {
+        setTouchCurrent(e.touches[0].clientY);
+      };
+
+      const handleTouchEnd = () => {
+        const diff = touchStart - touchCurrent;
+        const threshold = 50;
+
+        if (Math.abs(diff) > threshold) {
+          if (diff > 0 && currentIndex < news.length - 1) {
+            // Swipe up - next news
+            setCurrentIndex(currentIndex + 1);
+          } else if (diff < 0 && currentIndex > 0) {
+            // Swipe down - previous news
+            setCurrentIndex(currentIndex - 1);
+          }
+        }
+
+        setIsSwiping(false);
+        setTouchStart(0);
+        setTouchCurrent(0);
+      };
+
+      const getCardStyle = (index) => {
+        if (index === currentIndex) {
+          const translateY = isSwiping ? touchCurrent - touchStart : 0;
+          return {
+            transform: `translateY(${translateY}px)`,
+            opacity: 1,
+            zIndex: 10,
+          };
+        } else if (index === currentIndex + 1) {
+          return {
+            transform: 'translateY(100%)',
+            opacity: 1,
+            zIndex: 9,
+          };
+        } else if (index === currentIndex - 1) {
+          return {
+            transform: 'translateY(-100%)',
+            opacity: 0,
+            zIndex: 8,
+          };
+        }
+        return {
+          transform: 'translateY(100%)',
+          opacity: 0,
+          zIndex: 0,
+        };
+      };
+
+      return (
+        <div className="app-container">
+          <header className="header">
+            <div className="header-content">
+              <div className="logo">Swipe</div>
+              <button className="filter-btn" onClick={() => setShowFilter(true)}>
+                <span>⚡</span>
+                <span>{category}</span>
+              </button>
+            </div>
+          </header>
+
+          <div className="cards-container">
+            {loading ? (
+              <div className="loading">
+                <div className="spinner"></div>
+                <div className="loading-text">Loading {category}...</div>
+              </div>
+            ) : (
+              <>
+                {news.map((item, index) => (
+                  <NewsCard
+                    key={item.id}
+                    news={item}
+                    style={getCardStyle(index)}
+                    onTouchStart={handleTouchStart}
+                    onTouchMove={handleTouchMove}
+                    onTouchEnd={handleTouchEnd}
+                  />
+                ))}
+                {currentIndex === 0 && (
+                  <div className="swipe-indicator">
+                    <div className="arrow"></div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className={`filter-modal ${showFilter ? 'active' : ''}`} onClick={() => setShowFilter(false)}>
+            <div className="filter-content" onClick={(e) => e.stopPropagation()}>
+              <div className="filter-header">
+                <h2 className="filter-title">Categories</h2>
+                <button className="close-btn" onClick={() => setShowFilter(false)}>×</button>
+              </div>
+              <div className="category-grid">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    className={`category-btn ${category === cat ? 'active' : ''}`}
+                    onClick={() => {
+                      setCategory(cat);
+                      setShowFilter(false);
+                    }}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
