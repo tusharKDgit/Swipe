@@ -365,6 +365,118 @@
       font-weight: 700;
       letter-spacing: 0.5px;
     }
+
+    /* Pull to Refresh */
+    .pull-to-refresh {
+      position: fixed;
+      top: calc(60px + env(safe-area-inset-top));
+      left: 0;
+      right: 0;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 90;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .pull-to-refresh.visible {
+      opacity: 1;
+    }
+
+    .refresh-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .refresh-icon {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--accent);
+      border-top-color: transparent;
+      border-radius: 50%;
+      transition: transform 0.3s ease;
+    }
+
+    .refresh-icon.spinning {
+      animation: spin 1s linear infinite;
+    }
+
+    .refresh-text {
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* Refresh Button */
+    .refresh-btn {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      width: 56px;
+      height: 56px;
+      background: var(--accent);
+      border: none;
+      border-radius: 50%;
+      color: white;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(255, 71, 87, 0.4);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s ease;
+    }
+
+    .refresh-btn:active {
+      transform: scale(0.9);
+    }
+
+    .refresh-btn.spinning {
+      animation: spin 1s linear infinite;
+    }
+
+    /* Update notification */
+    .update-notification {
+      position: fixed;
+      top: calc(70px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      background: var(--accent);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 24px;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 150;
+      opacity: 0;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 12px rgba(255, 71, 87, 0.4);
+    }
+
+    .update-notification.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .last-updated {
+      position: fixed;
+      bottom: 100px;
+      right: 24px;
+      background: rgba(26, 26, 26, 0.9);
+      backdrop-filter: blur(10px);
+      color: var(--text-secondary);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      z-index: 99;
+      border: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
@@ -457,6 +569,13 @@
       const [touchStart, setTouchStart] = useState(0);
       const [touchCurrent, setTouchCurrent] = useState(0);
       const [isSwiping, setIsSwiping] = useState(false);
+      const [isRefreshing, setIsRefreshing] = useState(false);
+      const [pullDistance, setPullDistance] = useState(0);
+      const [lastUpdated, setLastUpdated] = useState(new Date());
+      const [showUpdateNotification, setShowUpdateNotification] = useState(false);
+      const containerRef = useRef(null);
+      const pullStartY = useRef(0);
+      const isPulling = useRef(false);
 
       const categories = ['Top Stories', 'Tech News', 'Finance', 'Local News', 'Sports', 'Global News'];
 
@@ -469,6 +588,65 @@
           setLoading(false);
         }, 500);
       }, [category]);
+
+      const loadNews = () => {
+        setLoading(true);
+        setTimeout(() => {
+          const newsData = generateMockNews(category);
+          setNews(newsData);
+          setCurrentIndex(0);
+          setLoading(false);
+          setLastUpdated(new Date());
+          setShowUpdateNotification(true);
+          setTimeout(() => setShowUpdateNotification(false), 3000);
+        }, 800);
+      };
+
+      const handleRefresh = () => {
+        if (isRefreshing) return;
+        setIsRefreshing(true);
+        loadNews();
+        setTimeout(() => setIsRefreshing(false), 1000);
+      };
+
+      const handlePullStart = (e) => {
+        const container = containerRef.current;
+        if (container && container.scrollTop === 0) {
+          pullStartY.current = e.touches[0].clientY;
+          isPulling.current = true;
+        }
+      };
+
+      const handlePullMove = (e) => {
+        if (!isPulling.current) return;
+        
+        const container = containerRef.current;
+        if (container && container.scrollTop === 0) {
+          const currentY = e.touches[0].clientY;
+          const distance = currentY - pullStartY.current;
+          
+          if (distance > 0) {
+            e.preventDefault();
+            setPullDistance(Math.min(distance, 120));
+          }
+        }
+      };
+
+      const handlePullEnd = () => {
+        if (pullDistance > 80) {
+          handleRefresh();
+        }
+        isPulling.current = false;
+        setPullDistance(0);
+      };
+
+      const formatLastUpdated = () => {
+        const now = new Date();
+        const diff = Math.floor((now - lastUpdated) / 1000 / 60);
+        if (diff < 1) return 'Just now';
+        if (diff < 60) return `${diff}m ago`;
+        return `${Math.floor(diff / 60)}h ago`;
+      };
 
       const handleTouchStart = (e) => {
         setTouchStart(e.touches[0].clientY);
@@ -538,7 +716,31 @@
             </div>
           </header>
 
-          <div className="cards-container">
+          {/* Pull to Refresh Indicator */}
+          <div className={`pull-to-refresh ${pullDistance > 0 ? 'visible' : ''}`}>
+            <div className="refresh-content">
+              <div 
+                className={`refresh-icon ${isRefreshing ? 'spinning' : ''}`}
+                style={{ transform: `rotate(${pullDistance * 3}deg)` }}
+              ></div>
+              <div className="refresh-text">
+                {isRefreshing ? 'Refreshing...' : pullDistance > 80 ? 'Release to refresh' : 'Pull to refresh'}
+              </div>
+            </div>
+          </div>
+
+          {/* Update Notification */}
+          <div className={`update-notification ${showUpdateNotification ? 'show' : ''}`}>
+            ✓ News updated!
+          </div>
+
+          <div 
+            ref={containerRef}
+            className="cards-container"
+            onTouchStart={handlePullStart}
+            onTouchMove={handlePullMove}
+            onTouchEnd={handlePullEnd}
+          >
             {loading ? (
               <div className="loading">
                 <div className="spinner"></div>
@@ -563,6 +765,20 @@
                 )}
               </>
             )}
+          </div>
+
+          {/* Refresh Button */}
+          <button 
+            className={`refresh-btn ${isRefreshing ? 'spinning' : ''}`}
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+          >
+            ↻
+          </button>
+
+          {/* Last Updated */}
+          <div className="last-updated">
+            Updated {formatLastUpdated()}
           </div>
 
           <div className={`filter-modal ${showFilter ? 'active' : ''}`} onClick={() => setShowFilter(false)}>
